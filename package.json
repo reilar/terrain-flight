@@ -1,0 +1,9 @@
+{
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/js/main.js --bundle --minify --format=iife --target=es2020 --loader:.glsl=text --outfile=dist/terrain-flight.min.js"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  }
+}

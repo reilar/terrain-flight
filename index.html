@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Terrain Flight</title>
+    <link rel="stylesheet" href="src/css/style.css">
+</head>
+<body>
+    <div id="canvas-container">
+        <!-- 3D WebGL Canvas -->
+        <canvas id="gl-canvas"></canvas>
+
+        <!-- 2D HUD Canvas -->
+        <canvas id="hud-canvas"></canvas>
+
+        <!-- Telemetry Info -->
+        <div id="overlay-ui">
+            <div class="hud-title">EXO-PLANET RECON // STAGE 1</div>
+            <div class="hud-sub">STATUS: ONLINE</div>
+        </div>
+    </div>
+
+    <script src="dist/terrain-flight.min.js"></script>
+</body>
+</html>
