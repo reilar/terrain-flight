@@ -25,8 +25,15 @@ export class FlightPhysics {
         this.rollRate = 0.0;
         this.yawRate = 0.0;
 
+        // Filtered mouse velocity for jitter-free tracking
+        this.mouseVelX = 0.0;
+        this.mouseVelY = 0.0;
+
         this.cameraPos = Vec3.create(0, 0, 0);
+        this.cameraLookTarget = Vec3.create(0, 0, 0);
+        this.cameraUp = Vec3.create(0, 1, 0);
         this.viewMatrix = Mat4.create();
+        this.cameraInitialized = false;
 
         // Local vectors
         this.forward = Vec3.create(0, 0, -1);
@@ -88,13 +95,29 @@ export class FlightPhysics {
 
         // Mouse controls: dy -> Pitch (look up/down - inverted), dx -> Yaw (pan left/right)
         const { dx, dy } = controls.consumeMouseDelta();
-        targetPitch -= dy * 0.0080; // Inverted pitch with increased sensitivity
-        targetYaw -= dx * 0.0080;   // Increased yaw sensitivity
+        
+        // Calculate instantaneous mouse velocity (pixels / sec)
+        const safeDt = Math.max(dt, 0.001);
+        const instantVx = dx / safeDt;
+        const instantVy = dy / safeDt;
 
-        // Smooth angular rates with inertia
-        this.pitchRate += (targetPitch - this.pitchRate) * (dt * 14.0);
-        this.rollRate += (targetRoll - this.rollRate) * (dt * 12.0);
-        this.yawRate += (targetYaw - this.yawRate) * (dt * 14.0);
+        // Low-pass exponential filter to eliminate mouse polling & RAF aliasing jitter
+        const mouseFilter = 1.0 - Math.exp(-22.0 * dt);
+        this.mouseVelX += (instantVx - this.mouseVelX) * mouseFilter;
+        this.mouseVelY += (instantVy - this.mouseVelY) * mouseFilter;
+
+        // Sensitivity in radians per pixel (smooth, responsive angular control)
+        const mouseSensitivity = 0.0020;
+        targetPitch -= this.mouseVelY * mouseSensitivity;
+        targetYaw -= this.mouseVelX * mouseSensitivity;
+
+        // Smooth angular rates with inertia (frame-rate independent smoothing)
+        const pitchSmooth = 1.0 - Math.exp(-14.0 * dt);
+        const yawSmooth = 1.0 - Math.exp(-14.0 * dt);
+        const rollSmooth = 1.0 - Math.exp(-12.0 * dt);
+        this.pitchRate += (targetPitch - this.pitchRate) * pitchSmooth;
+        this.rollRate += (targetRoll - this.rollRate) * rollSmooth;
+        this.yawRate += (targetYaw - this.yawRate) * yawSmooth;
 
         // 3. Apply rotations to orientation quaternion
         const qPitch = Quat.create();
@@ -148,12 +171,22 @@ export class FlightPhysics {
             targetCamPos[1] = camGround + 3.0;
         }
 
-        // Smooth camera follow
-        Vec3.lerp(this.cameraPos, this.cameraPos, targetCamPos, Math.min(1.0, dt * 12.0));
+        let targetLook = Vec3.create();
+        Vec3.scaleAndAdd(targetLook, this.position, this.forward, 35.0);
 
-        let lookTarget = Vec3.create();
-        Vec3.scaleAndAdd(lookTarget, this.position, this.forward, 35.0);
-        Mat4.lookAt(this.viewMatrix, this.cameraPos, lookTarget, this.up);
+        if (!this.cameraInitialized) {
+            Vec3.copy(this.cameraPos, targetCamPos);
+            Vec3.copy(this.cameraLookTarget, targetLook);
+            Vec3.copy(this.cameraUp, this.up);
+            this.cameraInitialized = true;
+        } else {
+            const camFollowDamp = 1.0 - Math.exp(-16.0 * dt);
+            Vec3.lerp(this.cameraPos, this.cameraPos, targetCamPos, camFollowDamp);
+            Vec3.lerp(this.cameraLookTarget, this.cameraLookTarget, targetLook, camFollowDamp);
+            Vec3.lerp(this.cameraUp, this.cameraUp, this.up, camFollowDamp);
+        }
+
+        Mat4.lookAt(this.viewMatrix, this.cameraPos, this.cameraLookTarget, this.cameraUp);
     }
 
     handleCrash() {
@@ -168,6 +201,9 @@ export class FlightPhysics {
         this.pitchRate = 0;
         this.rollRate = 0;
         this.yawRate = 0;
+        this.mouseVelX = 0;
+        this.mouseVelY = 0;
+        this.cameraInitialized = false;
         this.currentSpeed = 100.0;
         this.throttle = 0.5;
     }

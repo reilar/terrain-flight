@@ -34,6 +34,10 @@ export class FlightControls {
 
         document.addEventListener('pointerlockchange', () => {
             this.isPointerLocked = document.pointerLockElement === this.canvas;
+            if (!this.isPointerLocked) {
+                this.mouseDeltaX = 0;
+                this.mouseDeltaY = 0;
+            }
         });
 
         window.addEventListener('mousemove', (e) => {
